@@ -1,7 +1,7 @@
 from sqlalchemy import Column, Integer, String, Float, Boolean, ForeignKey, DateTime
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
-from .database import Base
+from database import Base
 
 class User(Base):
     __tablename__ = "users"
@@ -37,6 +37,7 @@ class Spill(Base):
     confidence = Column(Float)
     status = Column(String, default="new") # new / investigating / attributed / closed
     mask_path = Column(String)
+    image_url = Column(String)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     image = relationship("SatelliteImage", back_populates="spills")

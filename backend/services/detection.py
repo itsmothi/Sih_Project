@@ -19,10 +19,9 @@ class SpillDetectionService:
         Returns a list of detected spills and the path to the binary mask image.
         """
         # 1. Load image
-        # Note: For real SAR, we would use rasterio to get the actual intensity values.
-        # For this demo, we simulate processing by loading it as a grayscale image.
         try:
             with rasterio.open(image_path) as src:
+                transform = src.transform
                 img = src.read(1) # Read first band
                 # Normalize image to 0-255 for OpenCV
                 img_min, img_max = np.min(img), np.max(img)
@@ -33,6 +32,7 @@ class SpillDetectionService:
             # Add a few "dark" spill patches
             cv2.circle(normalized, (200, 200), 40, (20, 0, 0), -1)
             cv2.ellipse(normalized, (350, 100), (60, 20), 45, 0, 360, (30, 0, 0), -1)
+            transform = None
 
         # 2. Thresholding (Find dark areas)
         # Oil spills are darker than water.
@@ -51,9 +51,17 @@ class SpillDetectionService:
             area = stats[i, cv2.CC_STAT_AREA]
             if area > self.min_area:
                 cx, cy = centroids[i]
+
+                if transform:
+                    # Map pixel coordinates to real world coordinates (lon, lat)
+                    lon, lat = transform * (cx, cy)
+                else:
+                    # Mock coordinate mapping if no transform available
+                    lat, lon = cy / 512, cx / 512
+
                 spills.append({
-                    "lat": cy / 512, # Mock coordinate mapping
-                    "lon": cx / 512,
+                    "lat": lat,
+                    "lon": lon,
                     "area_km2": area * 0.1, # Mock scaling
                     "confidence": 1.0 - (np.mean(normalized[labels == i]) / 255),
                     "centroid": (cx, cy)

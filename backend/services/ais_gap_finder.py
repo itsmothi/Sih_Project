@@ -1,7 +1,7 @@
 from typing import List, Dict
 from sqlalchemy.orm import Session
 from datetime import timedelta
-from ..models import Vessel, AISPosition, AISGap
+from models import Vessel, AISPosition, AISGap
 
 class AISGapFinder:
     """

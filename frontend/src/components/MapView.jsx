@@ -39,7 +39,7 @@ const MapView = ({ spill, estimate, vessels }) => {
               <Popup>
                 <div className="text-slate-900">
                   <strong>Estimated Origin</strong><br />
-                  Time Window: {new Date(estimate.earliest).toLocaleDateString()} - {new Date(estimate.latest).toLocaleDateString()}
+                  Time Window: {new Date(estimate.origin_time_earliest).toLocaleDateString()} - {new Date(estimate.origin_time_latest).toLocaleDateString()}
                 </div>
               </Popup>
             </Marker>

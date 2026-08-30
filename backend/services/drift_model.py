@@ -1,7 +1,7 @@
 import numpy as np
 from typing import Dict, List, Tuple
 from datetime import datetime, timedelta
-from ..integrations.weather_client import WeatherClient
+from integrations.weather_client import WeatherClient
 
 class DriftModel:
     """

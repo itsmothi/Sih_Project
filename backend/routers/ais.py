@@ -3,10 +3,10 @@ from sqlalchemy.orm import Session
 from typing import List, Dict
 from datetime import datetime, timedelta
 
-from ..database import get_db
-from ..models import Vessel, AISPosition, AISGap, SARVesselDetection
-from ..services.ais_gap_finder import AISGapFinder
-from ..services.sar_vessel_detect import SARVesselDetector
+from database import get_db
+from models import Vessel, AISPosition, AISGap, SARVesselDetection
+from services.ais_gap_finder import AISGapFinder
+from services.sar_vessel_detect import SARVesselDetector
 
 router = APIRouter(prefix="/ais", tags=["ais"])
 gap_finder = AISGapFinder()
@@ -28,7 +28,7 @@ def analyze_vessel_gaps(vessel_id: int, db: Session = Depends(get_db)):
 @router.post("/dark-vessel-check/{image_id}")
 def check_dark_vessels(image_id: int, db: Session = Depends(get_db)):
     # 1. Get image info
-    from ..models import SatelliteImage
+    from models import SatelliteImage
     img = db.query(SatelliteImage).filter(SatelliteImage.id == image_id).first()
     if not img:
         raise HTTPException(status_code=404, detail="Image not found")

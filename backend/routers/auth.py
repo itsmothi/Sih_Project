@@ -6,9 +6,9 @@ from passlib.context import CryptContext
 from datetime import datetime, timedelta
 from typing import Optional
 
-from ..database import get_db
-from ..models import User
-from ..schemas import UserCreate, UserOut, Token
+from database import get_db
+from models import User
+from schemas import UserCreate, UserOut, Token
 
 # Configuration
 SECRET_KEY = "your-secret-key-keep-it-safe" # In production, use .env

@@ -10,5 +10,6 @@ opencv-python
 numpy
 geopy
 shapely
-weasyprint
+reportlab
+requests
 python-dotenv

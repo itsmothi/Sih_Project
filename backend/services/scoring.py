@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from datetime import datetime, timedelta
 from geopy.distance import geodesic
 
-from ..models import Vessel, AISPosition, AISGap, Spill, DriftEstimate, SuspectScore
+from models import Vessel, AISPosition, AISGap, Spill, DriftEstimate, SuspectScore
 
 class ScoringEngine:
     """
@@ -121,7 +121,7 @@ class ScoringEngine:
 
     def _calc_gap_score(self, db: Session, vessel: Vessel, estimate: DriftEstimate) -> float:
         # Look for gaps overlapping the origin window
-        from ..models import AISGap
+        from models import AISGap
         gaps = db.query(AISGap).filter(
             AISGap.vessel_id == vessel.id,
             AISGap.gap_start <= estimate.origin_time_latest,

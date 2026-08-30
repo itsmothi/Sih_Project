@@ -2,9 +2,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from datetime import datetime
 
-from ..database import get_db
-from ..models import Spill, DriftEstimate
-from ..services.drift_model import DriftModel
+from database import get_db
+from models import Spill, DriftEstimate
+from services.drift_model import DriftModel
 
 router = APIRouter(prefix="/drift", tags=["drift"])
 drift_service = DriftModel()

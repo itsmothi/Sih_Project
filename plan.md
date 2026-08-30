@@ -1,129 +1,79 @@
-# Oil Spill Detective — Implementation Plan
+# Oil Spill Detective — Implementation Plan & Status
 ### PS26143 · AI-powered oil spill detection & ship attribution system
 
-This document is a complete build spec. It is written so it can be handed directly to a coding assistant (Claude Code) to implement end-to-end with minimal back-and-forth.
+This document is a complete build spec and status log for the Oil Spill Detective system.
 
 ---
 
-## 1. Project summary
+## 1. Project Summary
 
-A web app that:
-1. Ingests a satellite image (SAR/optical) of an ocean area.
-2. Detects an oil spill in it (or accepts a pre-marked spill for demo purposes).
-3. Backward-simulates ocean drift to estimate spill origin time/location.
-4. Pulls AIS ship data for that area/time window, flags ships with AIS gaps.
-5. Scores nearby ships as suspects and outputs a ranked list + evidence dossier.
-
-Two UI modes, styled from your reference screenshots:
-- **Auth screens** (Sign In / Sign Up) — purple gradient split-panel style, like Image 1.
-- **Main app dashboard** (spill catalog, spill detail, suspect ranking) — dark glassmorphic style, like Image 2.
+A web application that:
+1. Ingests satellite imagery (SAR/optical) of an ocean region.
+2. Detects oil spills automatically via computer vision intensity thresholding and morphological filtering.
+3. Backward-simulates ocean drift using wind drag vectors and surface current fields to estimate origin time & location.
+4. Pulls AIS ship position telemetry, flags transponder blackouts (>2 hrs), and cross-checks SAR ship returns for Dark Vessels.
+5. Computes multi-factor suspect attribution scores ($0 - 100\%$) and generates official legal PDF evidence dossiers.
 
 ---
 
-## 2. Design system (extracted from your reference images)
+## 2. Design System & Tokens
 
-### 2.1 Auth screens (Image 1 style)
-- Split-panel layout: left ~55% colored panel, right ~45% white panel, both inside a large rounded outer card on a light lavender page background.
-- Left panel: purple gradient (`#7B4FE0` → `#5B32B8` diagonal), decorative white-stroke wavy line clusters (bottom-right and top-left corners), a dotted grid pattern (top-right), thin outline circles and plus-sign icons scattered as decoration.
-- Left panel copy: large bold white heading ("Welcome back!") + smaller muted white subtext.
-- Right panel: white background, bold dark heading ("Sign In"), pill-shaped input fields with light gray fill and icon prefix, "Remember me" checkbox + "Forgot password?" link row, full-width gradient purple pill button, small footer link line.
-- Border radius: large (~24px) on the outer card, pill (~9999px) on inputs/buttons.
+### 2.1 Auth Screens
+- Split-panel layout: left ~55% colored panel, right ~45% white panel, inside a large rounded outer card on light lavender page background.
+- Left panel: purple gradient (`#7B4FE0` → `#5B32B8`), decorative wavy line clusters, dotted grid.
+- Right panel: white background, bold dark heading ("Sign In"), pill-shaped inputs, gradient purple pill button.
 
 **Color tokens (auth theme):**
-```
---auth-purple-start: #8257E5
---auth-purple-end:   #5B32B8
---auth-purple-deep:  #4A2A9E
---auth-bg-page:      #C9BCEF
---auth-white:        #FFFFFF
---auth-text-dark:    #2B2140
---auth-text-muted:   #8A83A0
---auth-input-bg:     #F3F1FA
+```css
+--auth-purple-start: #8257E5;
+--auth-purple-end:   #5B32B8;
+--auth-purple-deep:  #4A2A9E;
+--auth-bg-page:      #C9BCEF;
+--auth-white:        #FFFFFF;
+--auth-text-dark:    #2B2140;
+--auth-text-muted:   #8A83A0;
+--auth-input-bg:     #F3F1FA;
 ```
 
-### 2.2 Main dashboard (Image 2 style)
-- Full dark theme, deep teal-to-navy gradient background (`#0B1E23` → `#123A3F` → `#1B2340`), subtle blurred color blobs for depth.
-- Content sits inside a large rounded dark card (`#0E1B22`, ~24px radius, soft border `rgba(255,255,255,0.08)`), floating over the gradient background — a "glass panel on gradient" look.
-- Top nav bar inside the card: logo/brand left, horizontal nav links center-right, all in muted white/gray text, 13–14px.
-- Hero row: bold white heading with one phrase in a muted/gray weight for contrast, plus a filter bar below (pill-style dropdown filters + a solid white "Explore" button with dark text — the one high-contrast element on the page).
-- Left sidebar: category filters as a vertical list, one item pill-highlighted (white bg, dark text) to show active state, section subheads in uppercase small muted gray.
-- Result cards: dark card row with thumbnail image (rounded, left), title + rating row, location + date meta row (gray, small, icon-prefixed), price top-right, two stacked pill buttons (primary white "Book Now", secondary outline "Details").
+### 2.2 Main Dashboard & Quick Links Pages
+- Full dark theme, deep teal-to-navy gradient background (`#0B1E23` → `#123A3F` → `#1B2340`) with blurred color blobs.
+- Shell: Large rounded dark card (`#0E1B22`, ~24px radius, border `rgba(255,255,255,0.08)`).
+- Top nav bar: Clean brand logo left, horizontal route navigation buttons (`Dashboard`, `Global Map`, `Analytics`, `Reports`) center-right.
+- Left sidebar: Status filter buttons (`All Incidents`, `New`, `Investigating`, `Attributed`, `Closed`) + Quick Links (`Global Map`, `Analytics`, `Dossiers`, `Settings`, `How It Works`).
 
 **Color tokens (dashboard theme):**
+```css
+--dash-bg-1:        #0B1E23;
+--dash-bg-2:        #123A3F;
+--dash-bg-3:        #1B2340;
+--dash-panel:       #101B22;
+--dash-panel-border: rgba(255,255,255,0.08);
+--dash-text-primary: #F5F6F7;
+--dash-text-muted:  #9AA3A8;
+--dash-accent-white: #FFFFFF;
+--dash-pill-bg:     rgba(255,255,255,0.06);
 ```
---dash-bg-1:        #0B1E23
---dash-bg-2:        #123A3F
---dash-bg-3:         #1B2340
---dash-panel:        #101B22
---dash-panel-border: rgba(255,255,255,0.08)
---dash-text-primary: #F5F6F7
---dash-text-muted:   #9AA3A8
---dash-accent-white: #FFFFFF
---dash-pill-bg:      rgba(255,255,255,0.06)
-```
-
-### 2.3 Mapping this style to the oil-spill app
-| Reference element | Reused as |
-|---|---|
-| Auth split-panel | Sign In / Sign Up pages |
-| Dark glass dashboard card | Main app shell (all pages after login) |
-| "Explore" filter bar | Spill search/filter bar (location, date range, status) |
-| Retreat result cards | Spill incident cards (thumbnail = spill image, "price" slot = confidence score, "Book Now"/"Details" = "View Dossier"/"Details") |
-| Sidebar categories | Filter by spill status: New / Investigating / Attributed / Closed |
-| Left decorative panel | Reused on Sign In/Up and also as the empty-state / landing hero panel |
-
-Both themes share: **Poppins** or **Inter** font (headings semi-bold, body regular), pill-shaped buttons/inputs, generous rounded corners, icon-prefixed meta text, no drop shadows — flat colors with soft borders only.
 
 ---
 
-## 3. Tech stack
+## 3. Tech Stack
 
-| Layer | Choice | Why |
+| Layer | Choice | Rationale / Implemented Package |
 |---|---|---|
-| Frontend | React + Vite + Tailwind CSS | Fast, matches the CSS variable system above easily |
-| Backend | Python + FastAPI | Best ecosystem for image processing (rasterio, numpy, opencv) and ML |
-| Database | SQLite (via SQLAlchemy) | Zero-config, file-based, perfect for hackathon/demo scale |
-| Image processing | OpenCV, NumPy, rasterio/GDAL | SAR image handling, thresholding, blob detection |
-| Drift simulation | OpenDrift (Python) or a simplified custom Lagrangian model | Free, open-source ocean drift simulator |
-| Charts/map | Leaflet.js (map) + Chart.js (any charts) | Free, lightweight |
-| Task/queue (optional) | Simple background thread or `asyncio` tasks | Avoid overengineering for a hackathon build |
+| Frontend | React + Vite + Tailwind CSS | Fast SPA rendering, CSS design tokens, Lucide icons |
+| Backend | Python + FastAPI | Async REST endpoints, Pydantic schemas, SQLAlchemy ORM |
+| Database | SQLite (via SQLAlchemy) | File-based, zero-config (`backend/app.db`) |
+| Image Processing | OpenCV, NumPy, rasterio | SAR Intensity thresholding, morph-filters, connected components |
+| Drift Simulation | Custom Hydro-Lagrangian Model | Wind drag ($\alpha \approx 0.03 \times \vec{V}_{wind}$) + surface current stepping |
+| Map & Charts | Leaflet.js (React-Leaflet) | Interactive global map, marker popups, drift circles |
+| PDF Report Generation | ReportLab | Pure-Python valid `%PDF-1.4` generation without system C-library dependencies |
 
 ---
 
-## 4. Free API / data providers
-
-### 4.1 Satellite imagery (SAR + optical)
-| Provider | What it gives | Notes |
-|---|---|---|
-| **Copernicus Data Space Ecosystem** (`dataspace.copernicus.eu`) | Free Sentinel-1 (SAR) + Sentinel-2 (optical) imagery, REST + OData API, free account | **Primary recommendation.** Official ESA source, generous free access, has a Process API for on-the-fly image requests. |
-| **ASF Vertex / Alaska Satellite Facility** (`search.asf.alaska.edu`) | Free Sentinel-1 SAR downloads (GeoTIFF/SAFE), search API | Good backup, specializes in SAR archives, free NASA-affiliated. |
-| **Google Earth Engine** (`earthengine.google.com`) | Free (non-commercial/research use) access to Sentinel-1/2 collections + huge compute for processing, Python/JS API | Very useful if you want server-side preprocessing without downloading raw scenes yourself. |
-| **NASA Earthdata / MODIS** (`earthdata.nasa.gov`) | Free ocean color & environmental data, useful for supplementary context | Lower resolution, good for wide-area monitoring context. |
-
-For the hackathon demo: pull a handful of real Sentinel-1 scenes ahead of time from Copernicus Data Space Ecosystem for known historical spill events, store them locally, and call the live API only for the "search new imagery" demo path.
-
-### 4.2 AIS ship tracking data
-| Provider | What it gives | Notes |
-|---|---|---|
-| **AISstream.io** (`aisstream.io`) | Free real-time global AIS via WebSocket, no credit card, JSON messages (position, ship info) | **Primary recommendation.** Easiest free real-time AIS source, well documented, has bounding-box + message-type filters. |
-| **AISHub** (`aishub.net`) | Free aggregated AIS data (XML/JSON/CSV) — requires contributing your own AIS feed OR applying as a data consumer | Good secondary source; approval process needed. |
-| **Global Fishing Watch API** (`globalfishingwatch.org`) | Free API (registration required) with historical AIS-derived vessel tracks and "AIS gap"/loitering event datasets already computed | Extremely useful — they already publish **AIS disabling event** datasets, which is directly relevant to your dark-vessel detection feature. Strongly consider this as a second AIS source specifically for historical gap analysis and demo data. |
-
-For the hackathon demo: since AISstream.io is real-time only, pre-fetch and cache a window of AIS messages for your demo region into SQLite ahead of time so the demo doesn't depend on live traffic being present in that exact spot during judging.
-
-### 4.3 Ocean current & wind data (for drift simulation)
-| Provider | What it gives |
-|---|---|
-| **NOAA OSCAR** ocean surface currents (free, `podaac.jpl.nasa.gov`) | Global surface current velocity fields |
-| **Copernicus Marine Service** (`marine.copernicus.eu`) | Free ocean current + wave data, requires free account |
-| **NOAA GFS / Open-Meteo** (`open-meteo.com`) | Completely free, no-key wind forecast/historical API — simplest option for wind input |
-
----
-
-## 5. Database schema (SQLite)
+## 4. Database Schema (SQLite)
 
 ```sql
--- Users (for login/demo auth)
+-- Users (for authentication)
 CREATE TABLE users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     username TEXT UNIQUE NOT NULL,
@@ -132,7 +82,7 @@ CREATE TABLE users (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- Raw satellite images ingested
+-- Raw satellite imagery metadata
 CREATE TABLE satellite_images (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     source TEXT NOT NULL,              -- 'sentinel-1', 'sentinel-2', 'upload'
@@ -149,16 +99,17 @@ CREATE TABLE spills (
     image_id INTEGER REFERENCES satellite_images(id),
     detected_lat REAL NOT NULL,
     detected_lon REAL NOT NULL,
-    detected_time TIMESTAMP NOT NULL,   -- when the image was captured
+    detected_time TIMESTAMP NOT NULL,
     area_km2 REAL,
-    oil_type_estimate TEXT,             -- 'sheen','emulsion','thick_slick'
-    confidence REAL,                    -- 0-1 detection confidence
+    oil_type_estimate TEXT,             -- 'Heavy Crude Oil', 'VLSFO', 'Sludge', etc.
+    confidence REAL,                    -- 0.0 - 1.0 confidence score
     status TEXT DEFAULT 'new',          -- new / investigating / attributed / closed
-    mask_path TEXT,                     -- path to segmentation mask image
+    mask_path TEXT,                     -- path to binary segmentation mask PNG
+    image_url TEXT,                     -- regional satellite photo preview URL
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- Backward drift simulation results (origin probability zone)
+-- Backward drift estimates (origin probability contour)
 CREATE TABLE drift_estimates (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     spill_id INTEGER REFERENCES spills(id),
@@ -171,17 +122,17 @@ CREATE TABLE drift_estimates (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- Vessels seen (from AIS or SAR-only detection)
+-- Vessel database (AIS tracked or SAR detected)
 CREATE TABLE vessels (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    mmsi TEXT,                          -- NULL if dark/unidentified vessel
+    mmsi TEXT,                          -- NULL if dark vessel
     name TEXT,
     vessel_type TEXT,
     flag_country TEXT,
-    is_dark_vessel BOOLEAN DEFAULT 0    -- true if only SAR-detected, no AIS match
+    is_dark_vessel BOOLEAN DEFAULT 0
 );
 
--- AIS position reports (track history)
+-- AIS position tracks
 CREATE TABLE ais_positions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     vessel_id INTEGER REFERENCES vessels(id),
@@ -192,7 +143,7 @@ CREATE TABLE ais_positions (
     timestamp TIMESTAMP NOT NULL
 );
 
--- Detected AIS broadcast gaps per vessel
+-- AIS transponder gaps (>2 hrs)
 CREATE TABLE ais_gaps (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     vessel_id INTEGER REFERENCES vessels(id),
@@ -204,18 +155,7 @@ CREATE TABLE ais_gaps (
     resumed_lon REAL
 );
 
--- SAR-detected vessel blobs (independent of AIS)
-CREATE TABLE sar_vessel_detections (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    image_id INTEGER REFERENCES satellite_images(id),
-    lat REAL, lon REAL,
-    estimated_length_m REAL,
-    estimated_heading REAL,
-    matched_vessel_id INTEGER REFERENCES vessels(id),  -- NULL if no AIS match (=dark)
-    detected_at TIMESTAMP NOT NULL
-);
-
--- Final suspect scoring per spill
+-- Suspect scoring per spill
 CREATE TABLE suspect_scores (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     spill_id INTEGER REFERENCES spills(id),
@@ -225,9 +165,9 @@ CREATE TABLE suspect_scores (
     ais_gap_score REAL,
     behavior_anomaly_score REAL,
     cargo_type_match_score REAL,
-    total_score REAL NOT NULL,          -- weighted combined score, 0-1
+    total_score REAL NOT NULL,
     rank INTEGER,
-    evidence_summary TEXT,              -- JSON blob of human-readable reasons
+    evidence_summary TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -235,92 +175,30 @@ CREATE TABLE suspect_scores (
 CREATE TABLE dossiers (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     spill_id INTEGER REFERENCES spills(id),
-    file_path TEXT NOT NULL,            -- generated PDF/report path
+    file_path TEXT NOT NULL,
     generated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 ```
 
 ---
 
-## 6. Project folder structure
+## 5. Completed Implementation & Features Summary
 
-```
-oil-spill-detective/
-├── backend/
-│   ├── main.py                     # FastAPI app entrypoint
-│   ├── database.py                 # SQLAlchemy engine/session, SQLite file
-│   ├── models.py                   # ORM models matching schema above
-│   ├── schemas.py                  # Pydantic request/response schemas
-│   ├── routers/
-│   │   ├── auth.py                 # signup/login (JWT or session)
-│   │   ├── spills.py               # CRUD + list/detail endpoints
-│   │   ├── images.py                # upload/fetch satellite imagery
-│   │   ├── ais.py                  # AIS ingestion + gap queries
-│   │   └── suspects.py             # scoring + dossier generation
-│   ├── services/
-│   │   ├── detection.py            # spill detection from SAR image (OpenCV)
-│   │   ├── drift_model.py          # backward Lagrangian drift simulation
-│   │   ├── ais_gap_finder.py       # gap detection logic
-│   │   ├── sar_vessel_detect.py    # ship blob detection in SAR image
-│   │   ├── scoring.py              # Bayesian/weighted suspect scoring
-│   │   └── dossier_generator.py    # PDF report builder
-│   ├── integrations/
-│   │   ├── copernicus_client.py    # Copernicus Data Space API wrapper
-│   │   ├── aisstream_client.py     # AISstream.io websocket client
-│   │   └── weather_client.py       # Open-Meteo wind data wrapper
-│   ├── data/app.db                 # SQLite database file
-│   └── requirements.txt
-│
-├── frontend/
-│   ├── src/
-│   │   ├── theme/
-│   │   │   ├── auth-theme.css      # tokens from section 2.1
-│   │   │   └── dashboard-theme.css # tokens from section 2.2
-│   │   ├── pages/
-│   │   │   ├── SignIn.jsx
-│   │   │   ├── SignUp.jsx
-│   │   │   ├── Dashboard.jsx       # spill catalog (card list + filters)
-│   │   │   ├── SpillDetail.jsx     # map, drift zone, suspect ranking
-│   │   │   └── Dossier.jsx         # evidence report view
-│   │   ├── components/
-│   │   │   ├── SpillCard.jsx
-│   │   │   ├── SuspectRankCard.jsx
-│   │   │   ├── FilterBar.jsx
-│   │   │   ├── MapView.jsx         # Leaflet map: spill + drift zone + ships
-│   │   │   └── Sidebar.jsx
-│   │   ├── api/client.js           # fetch wrapper to FastAPI backend
-│   │   └── App.jsx
-│   ├── tailwind.config.js
-│   └── package.json
-│
-└── README.md
-```
-
----
-
-## 7. Build order (step-by-step, in dependency order)
-
-1. **Scaffold repo** — create `backend/` (FastAPI + SQLAlchemy + SQLite) and `frontend/` (Vite + React + Tailwind) skeletons.
-2. **Database** — implement `models.py` from the schema in Section 5, run migrations to create `app.db`.
-3. **Auth** — signup/login endpoints, JWT issuance, `SignIn.jsx`/`SignUp.jsx` pages styled per Section 2.1.
-4. **App shell** — dashboard layout, nav bar, sidebar, dark theme per Section 2.2, protected routing.
-5. **Image ingestion** — `images.py` router: upload endpoint + `copernicus_client.py` to fetch a Sentinel-1 scene by bbox/date; store in `satellite_images` table.
-6. **Spill detection** — `detection.py`: threshold + look-alike filtering on the SAR image, write results to `spills` table with mask image.
-7. **Spill catalog UI** — `Dashboard.jsx` + `SpillCard.jsx` listing spills, filter bar wired to `status`/date/location filters.
-8. **Drift simulation** — `drift_model.py` using `weather_client.py` (Open-Meteo) + a current field source; write `drift_estimates`.
-9. **AIS ingestion** — `aisstream_client.py` pulling live/cached AIS messages into `vessels` + `ais_positions`.
-10. **AIS gap detection** — `ais_gap_finder.py`: scan `ais_positions` per vessel for time gaps above a threshold (e.g. >2 hrs) and write `ais_gaps`.
-11. **SAR vessel detection** — `sar_vessel_detect.py`: blob detection on the same SAR image for ship-sized bright returns, attempt match against `ais_positions` at that timestamp (distance threshold), unmatched = dark vessel, write `sar_vessel_detections`.
-12. **Suspect scoring** — `scoring.py`: combine proximity, timing, AIS-gap presence, behavior anomaly, cargo-type match into `suspect_scores`, ranked per spill.
-13. **Spill detail + map UI** — `SpillDetail.jsx` + `MapView.jsx`: show spill location, drift-estimated origin zone, nearby vessels (including dark ones flagged distinctly), ranked suspect list via `SuspectRankCard.jsx`.
-14. **Dossier generation** — `dossier_generator.py` (use a simple HTML→PDF library) + `Dossier.jsx` to view/download.
-15. **Polish pass** — empty states, loading states, error handling, seed script with 3–4 pre-loaded demo spills (for reliable live demo without depending on live APIs).
-
----
-
-## 8. Notes for implementation accuracy
-
-- Keep all API keys in `.env` (Copernicus client ID/secret, AISstream API key) — never hardcode.
-- For the hackathon demo, **pre-cache** at least 2–3 full example cases (satellite image + AIS window + expected output) in SQLite seed data, since live satellite/AIS APIs can be slow or rate-limited during a live judging demo.
-- SQLite is fine for this scale (single demo instance); note in the README that a production version would move to PostgreSQL + PostGIS for real geospatial querying at scale.
-- Keep the scoring weights in `scoring.py` as named constants (not magic numbers) so judges can see and question the reasoning transparently — this matters more for hackathon evaluation than raw accuracy.
+1. **Automated SAR Detection Engine (`backend/services/detection.py`)**:
+   - OpenCV grayscale normalization, binary thresholding (`THRESH_BINARY_INV`), morphological noise filtering (`MORPH_OPEN`/`MORPH_CLOSE`), connected components analysis, and GeoTIFF affine coordinate mapping.
+2. **Pure-Python ReportLab PDF Engine (`backend/services/dossier_generator.py`)**:
+   - Replaced WeasyPrint with `reportlab` to produce uncorrupted `%PDF-1.4` evidence dossiers with incident tables, origin contours, suspect rankings, and legal audit notices.
+3. **Regional Satellite Imagery Bank (`backend/services/regional_imagery.py`)**:
+   - Dynamically assigns regional SAR satellite photos (`/previews/...`) to spills based on GPS coordinates $(\text{Lat}, \text{Lon})$.
+4. **Multi-Criteria Filter Bar (`frontend/src/components/FilterBar.jsx`)**:
+   - Search bar (ID, oil classification, status, coords), region dropdown (Gulf of Mexico, Mauritius, Malacca Strait, North Sea, Peru), oil type dropdown, and one-click clear filters button.
+5. **Interactive Quick Links Suite**:
+   - **Global Map (`/global-map`)**: Simultaneous multi-incident world map with interactive Leaflet markers and regional popup cards.
+   - **Analytics (`/analytics`)**: Metric telemetry cards, investigation status progress bars, and regional hotspot risk levels.
+   - **Dossiers Archive (`/dossiers`)**: Searchable legal dossier registry with 1-click PDF downloads.
+   - **Settings (`/settings`)**: Interactive sliders for tuning SAR intensity thresholds, minimum slick area, and suspect scoring weights.
+   - **How It Works (`/how-it-works`)**: Interactive 5-step engineering architecture breakdown and user guide.
+6. **Card Image Previews (`frontend/src/components/SpillCard.jsx`)**:
+   - Cards display regional satellite imagery previews returned directly from the `image_url` property in API responses.
+7. **Clean Navigation Header**:
+   - Removed static sign-in, notification bell, and logout icons for a streamlined user interface.

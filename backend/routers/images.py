@@ -1,15 +1,15 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from sqlalchemy.orm import Session
-from typing import List
-from datetime import datetime
+from typing import List, Optional
+from datetime import datetime, timedelta
 import os
 import uuid
 
-from ..database import get_db
-from ..models import SatelliteImage, Spill
-from ..schemas import UserOut # Use generic models since we don't have image schemas yet
-from ..integrations.copernicus_client import CopernicusClient
-from ..services.detection import SpillDetectionService
+from database import get_db
+from models import SatelliteImage, Spill
+from schemas import UserOut # Use generic models since we don't have image schemas yet
+from integrations.copernicus_client import CopernicusClient
+from services.detection import SpillDetectionService
 
 router = APIRouter(prefix="/images", tags=["images"])
 copernicus = CopernicusClient()
@@ -56,16 +56,28 @@ async def upload_image(file: UploadFile = File(...), db: Session = Depends(get_d
     return {"image_id": img.id, "spills_detected": len(spills_data)}
 
 @router.get("/fetch/{bbox}")
-async def fetch_copernicus_image(bbox: str, db: Session = Depends(get_db)):
+async def fetch_copernicus_image(
+    bbox: str,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    db: Session = Depends(get_db)
+):
     # Expecting bbox as "min_lon,min_lat,max_lon,max_lat"
     try:
         coords = [float(x) for x in bbox.split(",")]
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid bbox format")
 
-    scenes = copernicus.search_scenes(coords, (None, None))
+    # Default date range to last 30 days if not provided
+    if not start_date or not end_date:
+        end_dt = datetime.utcnow()
+        start_dt = end_dt - timedelta(days=30)
+        start_date = start_dt.strftime("%Y-%m-%d")
+        end_date = end_dt.strftime("%Y-%m-%d")
+
+    scenes = copernicus.search_scenes(coords, (start_date, end_date))
     if not scenes:
-        raise HTTPException(status_code=404, detail="No scenes found for this area")
+        raise HTTPException(status_code=404, detail="No scenes found for this area and date range")
 
     scene = scenes[0]
     file_path = copernicus.download_scene(scene["id"], "backend/data/scenes")

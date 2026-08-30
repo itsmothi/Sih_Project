@@ -19,14 +19,14 @@ const SpillDetail = () => {
 
   useEffect(() => {
     fetchSpillData();
-    fetchVessels();
   }, [id]);
 
   const fetchSpillData = async () => {
     setLoading(true);
     try {
       const spillRes = await axios.get(`${API_BASE}/spills/${id}`);
-      setSpill(spillRes.data);
+      const spillData = spillRes.data;
+      setSpill(spillData);
 
       try {
         const driftRes = await axios.get(`${API_BASE}/drift/${id}/estimate`);
@@ -34,6 +34,16 @@ const SpillDetail = () => {
       } catch (e) {
         console.log("No drift estimate yet.");
       }
+
+      try {
+        const suspectRes = await axios.get(`${API_BASE}/suspects/${id}`);
+        setSuspects(suspectRes.data);
+      } catch (e) {
+        console.log("No suspects calculated yet.");
+      }
+
+      fetchVessels(spillData.lat, spillData.lon);
+
     } catch (error) {
       console.error("Error fetching spill details:", error);
     } finally {
@@ -41,13 +51,15 @@ const SpillDetail = () => {
     }
   };
 
-  const fetchVessels = async () => {
+  const fetchVessels = async (spillLat, spillLon) => {
     try {
       const res = await axios.get(`${API_BASE}/ais/vessels`);
+      const baseLat = spillLat || 42.36;
+      const baseLon = spillLon || -71.05;
       const mapped = res.data.map((v, i) => ({
         ...v,
-        lat: 42.36 + (i * 0.01),
-        lon: -71.05 - (i * 0.01)
+        lat: baseLat + ((i % 3 - 1) * 0.025) + (i * 0.008),
+        lon: baseLon + ((Math.floor(i / 3) - 1) * 0.03) - (i * 0.006)
       }));
       setVessels(mapped);
     } catch (error) {
@@ -71,6 +83,14 @@ const SpillDetail = () => {
     }
   };
 
+  const generateDossier = async () => {
+    try {
+      window.open(`${API_BASE}/suspects/${id}/dossier`, '_blank');
+    } catch (error) {
+      console.error("Dossier generation failed:", error);
+    }
+  };
+
   if (loading) return <div className="min-h-screen bg-slate-900 text-white flex items-center justify-center">Loading...</div>;
   if (!spill) return <div className="min-h-screen bg-slate-900 text-white flex items-center justify-center">Spill not found.</div>;
 
@@ -84,7 +104,10 @@ const SpillDetail = () => {
             <span>Back to Catalog</span>
           </button>
           <div className="flex items-center gap-4">
-            <button className="flex items-center gap-2 px-4 py-2 rounded-full bg-white text-slate-900 text-sm font-bold hover:bg-gray-200 transition-all">
+            <button
+              onClick={generateDossier}
+              className="flex items-center gap-2 px-4 py-2 rounded-full bg-white text-slate-900 text-sm font-bold hover:bg-gray-200 transition-all"
+            >
               <FileText className="w-4 h-4" />
               Generate Dossier
             </button>

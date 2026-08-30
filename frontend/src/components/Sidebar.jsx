@@ -1,11 +1,23 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 
 const Sidebar = ({ activeCategory, setActiveCategory }) => {
+  const navigate = useNavigate();
+
   const categories = [
+    { id: 'all', label: 'All Incidents' },
     { id: 'new', label: 'New' },
     { id: 'investigating', label: 'Investigating' },
     { id: 'attributed', label: 'Attributed' },
     { id: 'closed', label: 'Closed' },
+  ];
+
+  const quickLinks = [
+    { label: 'Global Map', route: '/global-map' },
+    { label: 'Analytics', route: '/analytics' },
+    { label: 'Dossiers', route: '/dossiers' },
+    { label: 'Settings', route: '/settings' },
+    { label: 'How It Works', route: '/how-it-works' },
   ];
 
   return (
@@ -36,12 +48,13 @@ const Sidebar = ({ activeCategory, setActiveCategory }) => {
           Quick Links
         </h3>
         <div className="flex flex-col gap-2">
-          {['Global Map', 'Analytics', 'Dossiers', 'Settings'].map((link) => (
+          {quickLinks.map((link) => (
             <button
-              key={link}
+              key={link.label}
+              onClick={() => navigate(link.route)}
               className="px-4 py-2 rounded-full text-sm text-[var(--dash-text-muted)] hover:bg-[var(--dash-pill-bg)] hover:text-white text-left transition-all"
             >
-              {link}
+              {link.label}
             </button>
           ))}
         </div>

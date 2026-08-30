@@ -3,8 +3,8 @@ import json
 import websockets
 from typing import List, Dict, Any
 from datetime import datetime, timedelta
-from ..database import SessionLocal
-from ..models import Vessel, AISPosition
+from database import SessionLocal
+from models import Vessel, AISPosition
 
 class AISStreamClient:
     """
