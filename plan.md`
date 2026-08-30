@@ -1,0 +1,151 @@
+# Oil Spill Detective — Implementation Plan
+### PS26143 · AI-powered oil spill detection & ship attribution system
+
+This document is a complete build spec. It is written so it can be handed directly to a coding assistant (Claude Code) to implement end-to-end with minimal back-and-forth.
+
+---
+
+## 1. Project Summary
+A web app that:
+1. Ingests a satellite image (SAR/optical) of an ocean area.
+2. Detects an oil spill in it (or accepts a pre-marked spill for demo purposes).
+3. Backward-simulates ocean drift to estimate spill origin time/location.
+4. Pulls AIS ship data for that area/time window, flags ships with AIS gaps.
+5. Scores nearby ships as suspects and outputs a ranked list + evidence dossier.
+
+Two UI modes, styled from reference screenshots:
+- **Auth screens** (Sign In / Sign Up) — purple gradient split-panel style.
+- **Main app dashboard** (spill catalog, spill detail, suspect ranking) — dark glassmorphic style.
+
+---
+
+## 2. Design System
+
+### 2.1 Auth Screens
+- **Layout**: Split-panel. Left (~55%) colored gradient, Right (~45%) white panel. Large rounded outer card on light lavender background.
+- **Left Panel**: Purple gradient (`#7B4FE0` → `#5B32B8`), decorative white-stroke wavy lines, dotted grid, outline circles, plus-sign icons.
+- **Right Panel**: White background, bold dark heading ("Sign In"), pill-shaped input fields (light gray fill, icon prefix), "Remember me" checkbox, gradient purple pill button.
+- **Tokens**:
+    - `--auth-purple-start: #8257E5`
+    - `--auth-purple-end:   #5B32B8`
+    - `--auth-purple-deep:  #4A2A9E`
+    - `--auth-bg-page:      #C9BCEF`
+    - `--auth-white:        #FFFFFF`
+    - `--auth-text-dark:    #2B2140`
+    - `--auth-text-muted:   #8A83A0`
+    - `--auth-input-bg:     #F3F1FA`
+
+### 2.2 Main Dashboard
+- **Theme**: Full dark theme, deep teal-to-navy gradient background (`#0B1E23` → `#123A3F` → `#1B2340`) with blurred color blobs.
+- **Shell**: Large rounded dark card (`#0E1B22`, ~24px radius, border `rgba(255,255,255,0.08)`) floating over gradient.
+- **Navigation**: Top nav bar inside card (logo left, links center-right, 13-14px muted white/gray text).
+- **Hero/Filter**: Bold white heading (some muted weight), pill-style dropdown filters + solid white "Explore" button.
+- **Sidebar**: Vertical category list, active state is white bg/dark text, section subheads in uppercase muted gray.
+- **Result Cards**: Dark card row, rounded thumbnail (left), title + rating, location + date (icon-prefixed), confidence score (top-right), two pill buttons ("View Dossier" - white, "Details" - outline).
+- **Tokens**:
+    - `--dash-bg-1:        #0B1E23`
+    - `--dash-bg-2:        #123A3F`
+    - `--dash-bg-3:         #1B2340`
+    - `--dash-panel:        #101B22`
+    - `--dash-panel-border: rgba(255,255,255,0.08)`
+    - `--dash-text-primary: #F5F6F7`
+    - `--dash-text-muted:   #9AA3A8`
+    - `--dash-accent-white: #FFFFFF`
+    - `--dash-pill-bg:      rgba(255,255,255,0.06)`
+
+---
+
+## 3. Tech Stack
+- **Frontend**: React + Vite + Tailwind CSS
+- **Backend**: Python + FastAPI
+- **Database**: SQLite (SQLAlchemy)
+- **Image Processing**: OpenCV, NumPy, rasterio/GDAL (for GeoTIFF)
+- **Drift Simulation**: Simplified Lagrangian Backward Model (Currents + Wind)
+- **Charts/Map**: Leaflet.js (Maps) + Chart.js (Analytics)
+- **Reports**: WeasyPrint or ReportLab (HTML $\rightarrow$ PDF)
+
+---
+
+## 4. Data Strategy
+
+### 4.1 Imagery
+- **Source**: Copernicus Data Space Ecosystem (Sentinel-1 SAR).
+- **Demo Strategy**: Pre-cache 3-5 real Sentinel-1 scenes of known spills. Store as `.tif` files. Use `rasterio` to read them.
+
+### 4.2 AIS Data
+- **Source**: AISstream.io (Real-time) + Global Fishing Watch (Historical Gaps).
+- **Demo Strategy**: Pre-fetch AIS history for the demo regions into SQLite.
+- **Dark Vessel Logic**: If a SAR image shows a ship-sized blob at location $L$ and time $T$, but no AIS report is found within radius $R$ and time window $\Delta T$, mark as "Dark Vessel".
+
+### 4.3 Ocean/Weather
+- **Wind**: Open-Meteo API.
+- **Currents**: NOAA OSCAR or Copernicus Marine Service (simplified as static/interpolated fields for demo).
+
+---
+
+## 5. Database Schema (SQLite)
+(As defined in original plan, emphasizing relationships: `users` $\rightarrow$ `satellite_images` $\rightarrow$ `spills` $\rightarrow$ `drift_estimates` $\rightarrow$ `suspect_scores` $\leftarrow$ `vessels` $\leftarrow$ `ais_positions`)
+
+---
+
+## 6. Project Folder Structure
+(As defined in original plan)
+
+---
+
+## 7. Detailed Build Order
+
+### Phase 1: Foundation & Auth
+1.1 **Repo Scaffold**: Create `backend/` and `frontend/` directories. Initialize Vite and FastAPI.
+1.2 **Database Setup**: Implement `models.py` and `database.py`. Initialize `app.db`.
+1.3 **Auth Backend**: Implement `/auth/signup` and `/auth/login` with JWT.
+1.4 **Auth Frontend**: Build `SignIn.jsx` and `SignUp.jsx` using `--auth-` tokens.
+
+### Phase 2: The Dashboard Shell
+2.1 **Main Layout**: Implement `Dashboard.jsx` with the dark glassmorphic shell and `--dash-` tokens.
+2.2 **Navigation & Sidebar**: Build the top nav and filter sidebar.
+2.3 **Protected Routes**: Ensure dashboard is only accessible via JWT.
+
+### Phase 3: Imagery & Spill Detection
+3.1 **Image Ingestion**: `/images/upload` and Copernicus client to fetch/store Sentinel-1 images.
+3.2 **Spill Detection Engine**: `detection.py` implementing:
+    - SAR Intensity thresholding (oil spills appear as dark patches in SAR).
+    - Shape analysis to filter out "look-alikes" (e.g., low-wind areas).
+    - Generation of binary masks.
+3.3 **Spill Catalog UI**: `SpillCard.jsx` listing detected spills from the DB.
+
+### Phase 4: Drift Simulation & Origin Analysis
+4.1 **Weather Integration**: `weather_client.py` to fetch historical wind at spill coordinates.
+4.2 **Backward Drift Model**: `drift_model.py` implementing:
+    - $\vec{V}_{total} = \vec{V}_{current} + \alpha \vec{V}_{wind}$ (where $\alpha \approx 0.03$ for oil).
+    - Iterative backward stepping from $T_{detection}$ to $T_{estimated\_origin}$.
+    - Probabilistic "Origin Zone" (ellipse based on current variance).
+4.3 **Drift UI**: Update `SpillDetail.jsx` to show the origin zone on the map.
+
+### Phase 5: Vessel Tracking & Dark Vessels
+5.1 **AIS Ingestion**: `aisstream_client.py` to populate `vessels` and `ais_positions`.
+5.2 **AIS Gap Finder**: Logic to identify intervals where a vessel's AIS was off (time gap $>$ 2h).
+5.3 **SAR Vessel Detection**: `sar_vessel_detect.py` using blob detection to find bright returns (ships) in the same SAR image as the spill.
+5.4 **Dark Vessel Attribution**: Cross-reference SAR blobs with AIS tracks. Unmatched blobs $\rightarrow$ Dark Vessels.
+
+### Phase 6: Suspect Scoring & Evidence
+6.1 **Scoring Engine**: `scoring.py` calculating $S_{total} = w_1 P_{prox} + w_2 T_{time} + w_3 G_{gap} + w_4 B_{beh}$:
+    - $P_{prox}$: Proximity to estimated origin zone.
+    - $T_{time}$: Presence in area during estimated spill window.
+    - $G_{gap}$: AIS gaps during the critical window.
+    - $B_{beh}$: Anomaly (e.g., loitering, zig-zagging).
+6.2 **Suspect UI**: `SuspectRankCard.jsx` showing ranked suspects with "Evidence" badges.
+6.3 **Dossier Generation**: HTML template $\rightarrow$ PDF including map, suspect list, and scoring breakdown.
+
+### Phase 7: Final Polish & Demo Data
+7.1 **Seed Script**: Populate DB with 3 "Golden Cases" (Spill $\rightarrow$ Drift $\rightarrow$ Suspect $\rightarrow$ Evidence).
+7.2 **UX Pass**: Loading skeletons, error toasts, responsive map.
+7.3 **Validation**: Verify the end-to-end flow from image upload to dossier download.
+
+---
+
+## 8. Implementation Guardrails
+- **Environment**: All secrets in `.env`.
+- **Performance**: Use `asyncio` for API calls.
+- **Geospatial**: Use `geopy` for distance and `shapely` for overlap checks.
+- **Transparency**: Keep scoring weights as configurable constants in `scoring.py`.

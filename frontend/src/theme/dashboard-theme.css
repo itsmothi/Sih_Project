@@ -1,0 +1,21 @@
+:root {
+  --dash-bg-1: #0B1E23;
+  --dash-bg-2: #123A3F;
+  --dash-bg-3: #1B2340;
+  --dash-panel: #101B22;
+  --dash-panel-border: rgba(255, 255, 255, 0.08);
+  --dash-text-primary: #F5F6F7;
+  --dash-text-muted: #9AA3A8;
+  --dash-accent-white: #FFFFFF;
+  --dash-pill-bg: rgba(255, 255, 255, 0.06);
+}
+
+.glass-panel {
+  background-color: var(--dash-panel);
+  border: 1px solid var(--dash-panel-border);
+  border-radius: 24px;
+}
+
+.bg-gradient-dash {
+  background: linear-gradient(135deg, var(--dash-bg-1), var(--dash-bg-2), var(--dash-bg-3));
+}
